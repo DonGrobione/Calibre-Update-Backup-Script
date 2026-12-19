@@ -1,6 +1,6 @@
 <#PSScriptInfo
 
-.VERSION 2.3.0
+.VERSION 2.3.1
 
 .GUID 9860f6ef-700a-42b6-a78b-d0e88895d44b
 
@@ -25,6 +25,7 @@
 .EXTERNALSCRIPTDEPENDENCIES
 
 .RELEASENOTES
+2.3.1: Restarts HiDrive after a failure also when Stop-HiDrive itself failed or stopped HiDrive only partially. See CHANGELOG.md for details.
 2.3.0: Runs the full workflow again when the script is dot-sourced, without closing the calling PowerShell session. Keeps the console window open after a failure when the script was started from Windows Explorer. See CHANGELOG.md for details.
 2.2.0: Adds parameters, -WhatIf support, exit codes, logging via DonGrobione.Logging, and automatic installation and update of the required modules. Switches the module self-update to Update-HiDriveUtility. See CHANGELOG.md for details.
 
@@ -482,8 +483,9 @@ function Invoke-CalibreUpdateBackup {
     $hiDriveStopped = $false
     try {
         if ($PSCmdlet.ShouldProcess('STRATO HiDrive client', 'Stop')) {
-            Stop-HiDrive -Confirm:$false -ErrorAction Stop
+            # Set the flag before stopping, so the finally block also restarts HiDrive after a partial stop or a failed Stop-HiDrive.
             $hiDriveStopped = $true
+            Stop-HiDrive -Confirm:$false -ErrorAction Stop
         }
         New-CalibreBackup -SevenZipPath $SevenZipPath -SourcePath $calibreFolder -BackupPath $calibreBackupPath -Timestamp $timestamp
         Install-CalibreUpdate -InstallerPath $calibreInstaller -CalibreFolder $calibreFolder

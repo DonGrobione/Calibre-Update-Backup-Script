@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Calibre Update Backup.ps1
 
+### [2.3.1] - 2026-12-19
+
+#### Fixed
+- HiDrive is now restarted after a failure even when `Stop-HiDrive` itself failed or stopped the client only partially. The `$hiDriveStopped` flag is set before `Stop-HiDrive` instead of after it, and `Start-HiDrive` takes over a client that is still running.
+
 ### [2.3.0] - 2026-10-09
 
 #### Added

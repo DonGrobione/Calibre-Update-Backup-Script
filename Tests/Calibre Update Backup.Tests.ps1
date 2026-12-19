@@ -483,9 +483,10 @@ Describe 'Remove-ExpiredBackup' {
 Describe 'Invoke-CalibreUpdateBackup' {
     # Pester 3.x keeps mocks defined in an It block until the end of the enclosing Context, so cases that override a mock get their own Context.
     Mock Write-Log {}
-    Mock Get-HiDriveSyncRoot { 'X:\HiDrive' }
-    Mock Initialize-CalibreBackupFolder { 'X:\HiDrive\Backup\Calibre' }
-    Mock Get-CalibreFolderPath { 'X:\HiDrive\PortableApps\Calibre Portable' }
+    # The mocks keep the ValidateScript attributes of the real functions, so the sync root must be an existing folder.
+    Mock Get-HiDriveSyncRoot { $TestDrive }
+    Mock Initialize-CalibreBackupFolder { Join-Path -Path $TestDrive -ChildPath 'Backup\Calibre' }
+    Mock Get-CalibreFolderPath { Join-Path -Path $TestDrive -ChildPath 'PortableApps\Calibre Portable' }
     Mock Save-CalibreUpdate {}
     Mock Stop-HiDrive {}
     Mock Start-HiDrive {}
@@ -493,6 +494,8 @@ Describe 'Invoke-CalibreUpdateBackup' {
     Mock Install-CalibreUpdate {}
     Mock Remove-ExpiredBackup {}
 
+    [void](New-Item -Path (Join-Path -Path $TestDrive -ChildPath 'Backup\Calibre') -ItemType Directory -Force)
+    [void](New-Item -Path (Join-Path -Path $TestDrive -ChildPath 'PortableApps\Calibre Portable') -ItemType Directory -Force)
     $sevenZipPath = Join-Path -Path $TestDrive -ChildPath '7z.exe'
     Set-Content -LiteralPath $sevenZipPath -Value 'stub'
     $workflowParameters = @{
@@ -539,6 +542,18 @@ Describe 'Invoke-CalibreUpdateBackup' {
 
             { Invoke-CalibreUpdateBackup @workflowParameters } | Should Throw 'backup failed'
             Assert-MockCalled Write-Log -Times 1 -Exactly -Scope It -ParameterFilter { $Level -eq 'ERROR' -and $ErrorRecord.Exception.Message -eq 'restart failed' }
+        }
+    }
+
+    Context 'HiDrive stop fails' {
+        It 'restarts HiDrive and skips every later step when Stop-HiDrive fails' {
+            Mock Stop-HiDrive { throw 'stop failed' }
+
+            { Invoke-CalibreUpdateBackup @workflowParameters } | Should Throw 'stop failed'
+            Assert-MockCalled Start-HiDrive -Times 1 -Exactly -Scope It
+            Assert-MockCalled New-CalibreBackup -Times 0 -Exactly -Scope It
+            Assert-MockCalled Install-CalibreUpdate -Times 0 -Exactly -Scope It
+            Assert-MockCalled Remove-ExpiredBackup -Times 0 -Exactly -Scope It
         }
     }
 
